@@ -1,22 +1,25 @@
 Name:           libgexiv2
-Version:        0.5.0
-Release:        9%{?dist}
+Version:        0.10.4
+Release:        2%{?dist}
 Summary:        Gexiv2 is a GObject-based wrapper around the Exiv2 library
 
-Group:          System Environment/Libraries
 License:        GPLv2+
 URL:            http://trac.yorba.org/wiki/gexiv2 
-Source0:        http://yorba.org/download/gexiv2/0.5/%{name}-%{version}.tar.xz
+Source0:        https://download.gnome.org/sources/gexiv2/0.10/gexiv2-%{version}.tar.xz
 Patch0:         %{name}-pkgconf.patch
 
 BuildRequires:  exiv2-devel
 BuildRequires:  gobject-introspection-devel
 BuildRequires:  libtool
-BuildRequires:  python-devel
-BuildRequires:  pygobject3-base
+BuildRequires:  python2-devel
+BuildRequires:  python-gobject-base
+
+# For tests
+BuildRequires:  vala
+
 %if !0%{?rhel}
 BuildRequires:  python3-devel
-BuildRequires:  python3-gobject
+BuildRequires:  python3-gobject-base
 %endif
 
 %description
@@ -26,50 +29,57 @@ It makes the basic features of Exiv2 available to GNOME applications.
 
 %package        devel
 Summary:        Development files for %{name}
-Group:          Development/Libraries
-Requires:       %{name} = %{version}-%{release}
-Requires:       vala
+Requires:       %{name}%{?_isa} = %{version}-%{release}
 
 %description    devel
 The %{name}-devel package contains libraries and header files for
 developing applications that use %{name}.
 
-%package    python2
-Summary:    Python2 bindings for %{name}
-Requires:   %{name} = %{version}-%{release}
-Requires:   pygobject3-base
+%package -n     python2-gexiv2
+Summary:        Python2 bindings for %{name}
+Requires:       %{name}%{?_isa} = %{version}-%{release}
+Requires:       python-gobject-base%{?_isa}
+# For upgrade path from F24
+Provides:       libgexiv2-python2 = %{name}-%{version}
+Obsoletes:      libgexiv2-python2 < 0.10.4
 
-%description    python2
+%description -n python2-gexiv2
 This package contains the python2 bindings for %{name}
 
 %if !0%{?rhel}
-%package    python3
-Summary:    Python3 bindings for %{name}
-Requires:   %{name} = %{version}-%{release}
-Requires:   python3-gobject
+%package -n     python3-gexiv2
+Summary:        Python3 bindings for %{name}
+Requires:       %{name}%{?_isa} = %{version}-%{release}
+Requires:       python3-gobject-base%{?_isa}
+# For upgrade path from F24
+Provides:       libgexiv2-python3 = %{name}-%{version}
+Obsoletes:      libgexiv2-python3 < 0.10.4
 
-%description    python3
+%description -n python3-gexiv2
 This package contains the python3 bindings for %{name}
 %endif
 
 %prep
-%setup -q
+%setup -q -n gexiv2-%{version}
 %patch0 -p1
 
 %build
-CFLAGS="%{optflags}"; export CFLAGS
-CXXFLAGS="%{optflags}"; export CXXFLAGS
-FFLAGS="%{optflags} -I/usr/lib64/gfortran/modules"; export FFLAGS
-LDFLAGS="-Wl,-z,relro"; export LDFLAGS
-
-# it is not an autotool generated configure script
-./configure --release --enable-introspection --prefix=/usr
-make %{?_smp_mflags}
+%configure --enable-tests --enable-introspection --enable-static=no --enable-shared=yes
+%make_build
 
 %install
-make install DESTDIR=$RPM_BUILD_ROOT LIB=%{_lib}
+%make_install
 find $RPM_BUILD_ROOT -name '*.la' -exec rm -f {} ';'
-find $RPM_BUILD_ROOT -name '*.a' -exec rm -f {} ';'
+
+# move introspection typelib to correct location
+mkdir -p $RPM_BUILD_ROOT%{_libdir}/girepository-1.0
+mv $RPM_BUILD_ROOT%{_datadir}/gir-1.0/GExiv2-0.10.typelib \
+   $RPM_BUILD_ROOT%{_libdir}/girepository-1.0/GExiv2-0.10.typelib
+
+# Can't get this to work at the moment
+# https://bugzilla.gnome.org/show_bug.cgi?id=723790
+#%check
+#make tests
 
 
 %post -p /sbin/ldconfig
@@ -78,28 +88,38 @@ find $RPM_BUILD_ROOT -name '*.a' -exec rm -f {} ';'
 
 
 %files
-%doc AUTHORS COPYING MAINTAINERS 
-%{_libdir}/libgexiv2.so.*
-%{_datadir}/gir-1.0/GExiv2-0.4.gir
-%{_libdir}/girepository-1.0/GExiv2-0.4.typelib
+%license COPYING
+%doc AUTHORS THANKS README
+%{_libdir}/libgexiv2.so.2*
+%{_libdir}/girepository-1.0/GExiv2-0.10.typelib
 
 %files devel
 %{_includedir}/gexiv2/
+%{_datadir}/gir-1.0/GExiv2-0.10.gir
 %{_libdir}/libgexiv2.so
 %{_libdir}/pkgconfig/gexiv2.pc
+%dir %{_datadir}/vala
+%dir %{_datadir}/vala/vapi
 %{_datadir}/vala/vapi/gexiv2.vapi
 
-
-%files python2
-%{python_sitearch}/gi/overrides/GExiv2.py*
+%files -n python2-gexiv2
+%{python2_sitearch}/gi/overrides/GExiv2.py*
 
 %if !0%{?rhel}
-%files python3
+%files -n python3-gexiv2
 %{python3_sitearch}/gi/overrides/GExiv2.py
 %{python3_sitearch}/gi/overrides/__pycache__/GExiv2*
 %endif
 
 %changelog
+* Fri May 19 2017 Debarshi Ray <rishi@fedoraproject.org> - 0.10.4-2
+- Add Provides to retain compatibility
+  Resolves: rhbz#1387004
+
+* Thu Feb 23 2017 Matthias Clasen <mclasen@redhat.com> - 0.10.4-1
+- Rebase to 0.10.4
+  Resolves: rhbz#1387004
+
 * Fri Jan 24 2014 Daniel Mach <dmach@redhat.com> - 0.5.0-9
 - Mass rebuild 2014-01-24
 
