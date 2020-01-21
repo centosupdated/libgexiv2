@@ -7,12 +7,14 @@
 
 Name:           libgexiv2
 Version:        0.10.8
-Release:        2%{?dist}
+Release:        4%{?dist}
 Summary:        Gexiv2 is a GObject-based wrapper around the Exiv2 library
 
 License:        GPLv2+
 URL:            https://wiki.gnome.org/Projects/gexiv2
 Source0:        https://download.gnome.org/sources/gexiv2/0.10/gexiv2-%{version}.tar.xz
+
+Patch0:         libgexiv2-build-against-exiv-027.patch
 
 BuildRequires:  exiv2-devel
 BuildRequires:  gobject-introspection-devel
@@ -68,6 +70,8 @@ This package contains the python3 bindings for %{name}
 %prep
 %setup -q -n gexiv2-%{version}
 
+%patch0 -p1 -b .build-against-exiv-027
+
 %build
 %configure --enable-introspection --enable-static=no --enable-shared=yes
 %make_build
@@ -111,6 +115,14 @@ make check
 %endif
 
 %changelog
+* Tue Oct 29 2019 Tomas Pelka <tpelka@redhat.com> - 0.10.8-4
+- Rebuild again to correctly trigger side-tag gating (exiv2)
+  Resolves: bz#1757444
+
+* Tue Oct 15 2019 Jan Grulich <jgrulich@redhat.com> - 0.10.8-3
+- Rebuild (exiv2)
+  Resolves: bz#1757444
+
 * Thu Jun 07 2018 Charalampos Stratakis <cstratak@redhat.com> - 0.10.8-2
 - Conditionalize the python2 subpackage
 
